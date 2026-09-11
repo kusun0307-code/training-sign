@@ -105,6 +105,10 @@ expect(/function validateQrMascotData_/.test(backend) && /pngUint32_\(bytes, 16\
 expect(/function applyQrMascot\(source\)[\s\S]*querySelectorAll\('\[data-qr-mascot\]'\)[\s\S]*image\.hidden/.test(app) && /applyQrMascot\(String\(settings\.qrMascotData/.test(app), '설정한 캐릭터가 공유·관리자·인쇄 화면에 함께 적용되지 않습니다.');
 expect((index.match(/data-qr-mascot/g) || []).length === 3 && (index.match(/data-qr-mascot[^>]*hidden/g) || []).length === 3, 'QR 캐릭터가 없을 때 세 표시 위치를 숨기지 않습니다.');
 expect(!/localStorage[^\n]*qrMascot|qrMascot[^\n]*localStorage/i.test(app), 'QR 캐릭터가 브라우저 저장공간에 보관됩니다.');
+expect(/REMEMBER_SIGNER_DRAFT:\s*true/.test(config) && /DRAFT_STORAGE_SCOPE:\s*'handae-bugo'/.test(config), '한대부고 운영 화면의 서명 자동 저장 설정이 빠졌습니다.');
+expect(/SIGNER_DRAFT_KEY[\s\S]*staffId[\s\S]*strokes/.test(app) && /restoreRememberedSigner\(\)/.test(app), '부서·성명·서명 자동 복원 기능이 빠졌습니다.');
+expect(/forgetSignerDraft/.test(app) && /id="forgetSignerDraft"/.test(index), '공용 기기용 저장 정보 삭제 기능이 빠졌습니다.');
+expect(!/shareToken\s*:[\s\S]{0,160}SIGNER_DRAFT_KEY|SIGNER_DRAFT_KEY[\s\S]{0,160}shareToken\s*:/.test(app), '공유 키가 서명 초안 저장값에 섞일 수 있습니다.');
 expect(!/hyu-qr-mascot/.test(index + app + read('scripts/build-apps-script-web.mjs')), '배포용 화면에 특정 학교 캐릭터가 고정되어 있습니다.');
 expect(/id="schoolDate"/.test(index) && /formatKoreanHeaderDate/.test(app), '메인 화면 날짜 표시가 없습니다.');
 expect(/data-panel="trainingPanel"[\s\S]*overflow:\s*hidden/.test(read('assets/styles.css')), '첫 단계 한 화면 배치 규칙이 없습니다.');
@@ -185,7 +189,7 @@ expect(read('vendor/xlsx.full.min.js').includes('0.20.3'), 'SheetJS가 고정 �
 expect(!/<script[^>]+xlsx\.full\.min\.js/.test(index), '일반 참여자 화면이 SheetJS를 즉시 불러오고 있습니다.');
 expect(/function loadXlsxLibrary\(\)/.test(app) && /asset', 'sheetjs'/.test(app) && /await loadXlsxLibrary\(\)/.test(app), '관리자 엑셀 기능의 SheetJS 지연 로딩이 누락되었습니다.');
 expect(/createHtmlOutputFromFile\('SheetJS'\)/.test(backend) && /MimeType\.JAVASCRIPT/.test(backend), 'Apps Script가 자체 SheetJS 자산을 제공하지 않습니다.');
-expect(/assets\/config\.js\?v=20260816\.1/.test(index) && /assets\/public-bootstrap\.js\?v=20260816\.1/.test(index) && /assets\/app\.js\?v=20260816\.1/.test(index), 'Pages 전환 파일의 캐시 버전이 갱신되지 않았습니다.');
+expect(/assets\/config\.js\?v=20260911\.1/.test(index) && /assets\/public-bootstrap\.js\?v=20260911\.1/.test(index) && /assets\/app\.js\?v=20260911\.1/.test(index), 'Pages 전환 파일의 캐시 버전이 갱신되지 않았습니다.');
 expect(/rel="preconnect" href="https:\/\/script\.google\.com"/.test(index), '공개 API 연결 준비가 누락되었습니다.');
 expect(/TRAINING_SIGN_PUBLIC_DATA_PREFETCH/.test(read('assets/public-bootstrap.js')) && /prefetched\.promise/.test(app), '첫 공개 데이터 요청을 앱 파일 로딩과 겹치지 않습니다.');
 expect(/function getPublicData_\(shareToken\)[\s\S]*requireShareToken_\(shareToken\)[\s\S]*readCachedPublicData_/.test(backend), '공유 키 검증 뒤 공개 데이터 캐시를 사용하지 않습니다.');

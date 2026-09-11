@@ -71,6 +71,10 @@ h2, h3 { letter-spacing: -.025em; }
 .onsite-code-input { width: min(100%, 17rem); min-height: 50px; font-size: 1.22rem; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: .28em; text-align: center; }
 .onsite-code-entry .form-hint, .onsite-code-entry .form-error { margin: 0; }
 .form-grid { display: grid; gap: 1rem; }
+.remembered-signer-notice { display: flex; align-items: center; justify-content: space-between; gap: .85rem; margin-top: .8rem; border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--line)); border-radius: 13px; padding: .7rem .8rem; background: var(--brand-soft); }
+.remembered-signer-notice p { display: grid; gap: .12rem; margin: 0; color: #40534e; font-size: .78rem; line-height: 1.45; }
+.remembered-signer-notice strong { color: var(--brand-dark); font-size: .82rem; }
+.remembered-signer-notice .text-button { flex: 0 0 auto; white-space: nowrap; }
 .two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .three-column { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .span-two { grid-column: span 2; }
@@ -89,6 +93,7 @@ h2, h3 { letter-spacing: -.025em; }
 .signature-guide { position: absolute; right: 1.2rem; bottom: .8rem; z-index: -1; color: #dce4e1; font-size: 2rem; font-weight: 900; }
 .inline-check input { width: 18px; min-height: 18px; margin-top: .08rem; accent-color: var(--brand); }
 .signature-privacy-link { display: block; margin-top: .55rem; font-size: .82rem; }
+.signature-draft-status { margin: .5rem 0 0; color: var(--muted); font-size: .76rem; }
 .empty-state { margin-top: 1.2rem; padding: 2.5rem 1rem; border-radius: 16px; background: #f5f7f6; color: var(--muted); text-align: center; }
 .empty-training { display: grid; justify-items: center; gap: .45rem; border: 1px dashed rgba(49, 92, 84, .2); }
 .empty-training.hidden { display: none; }
@@ -324,6 +329,8 @@ body[data-panel="trainingPanel"] .site-footer { flex: 0 0 auto; padding: .55rem 
   .page-shell { width: min(100% - 1rem, 820px); margin-top: 1rem; }
   .card { border-radius: 18px; }
   .two-column, .three-column { grid-template-columns: 1fr; }
+  .remembered-signer-notice { align-items: flex-start; flex-direction: column; }
+  .remembered-signer-notice .text-button { align-self: flex-end; }
   .training-audience-modes { grid-template-columns: 1fr; }
   .training-department-choices { grid-template-columns: 1fr; }
   .span-two { grid-column: auto; }

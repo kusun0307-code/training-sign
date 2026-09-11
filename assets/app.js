@@ -27,6 +27,12 @@ const API_URL = trustedWebAppUrl(
 );
 let shareToken = DEMO ? 'DEMO_TOKEN_1234567890123456' : parseShareToken(location.hash);
 const staticBaseUrl = `${location.origin}${location.pathname}`;
+const REMEMBER_SIGNER_DRAFT = !DEMO && window.TRAINING_SIGN_CONFIG?.REMEMBER_SIGNER_DRAFT === true;
+const DRAFT_STORAGE_SCOPE = String(window.TRAINING_SIGN_CONFIG?.DRAFT_STORAGE_SCOPE || 'default')
+  .replace(/[^a-z0-9_-]/gi, '')
+  .slice(0, 40) || 'default';
+const SIGNER_DRAFT_KEY = `training-sign:signer-draft:${DRAFT_STORAGE_SCOPE}`;
+const SIGNER_DRAFT_MAX_CHARS = 500000;
 const EXPORT_SETTINGS_KEY = 'training-sign:export-settings';
 const ADMIN_SYNC_MS = 30000;
 const SHEETJS_VERSION = '0.20.3';
@@ -523,7 +529,105 @@ function selectTraining(trainingId) {
   if (!state.selectedTraining) return;
   $('selectedTrainingLabel').textContent = `${state.selectedTraining.title} · ${publicTrainingTimeLabel(state.selectedTraining)}`;
   renderDepartments();
+  restoreRememberedSigner();
   showPanel('personPanel');
+}
+
+function normalizeRememberedStrokes(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 200).map(stroke => {
+    if (!Array.isArray(stroke)) return [];
+    return stroke.slice(0, 2500).map(point => ({
+      x: Number(point?.x),
+      y: Number(point?.y)
+    })).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y) && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1);
+  }).filter(stroke => stroke.length > 0);
+}
+
+function readSignerDraft() {
+  if (!REMEMBER_SIGNER_DRAFT) return null;
+  try {
+    const raw = localStorage.getItem(SIGNER_DRAFT_KEY);
+    if (!raw) return null;
+    if (raw.length > SIGNER_DRAFT_MAX_CHARS) {
+      localStorage.removeItem(SIGNER_DRAFT_KEY);
+      return null;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.version !== 1) return null;
+    return {
+      version: 1,
+      department: String(parsed.department || '').slice(0, 50),
+      staffId: String(parsed.staffId || '').slice(0, 100),
+      name: String(parsed.name || '').slice(0, 100),
+      strokes: normalizeRememberedStrokes(parsed.strokes)
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSignerDraft(next) {
+  if (!REMEMBER_SIGNER_DRAFT) return;
+  try {
+    const value = JSON.stringify({
+      version: 1,
+      department: String(next.department || '').slice(0, 50),
+      staffId: String(next.staffId || '').slice(0, 100),
+      name: String(next.name || '').slice(0, 100),
+      strokes: normalizeRememberedStrokes(next.strokes)
+    });
+    if (value.length <= SIGNER_DRAFT_MAX_CHARS) localStorage.setItem(SIGNER_DRAFT_KEY, value);
+  } catch {
+    /* 저장공간이 차단되거나 가득 찬 경우에도 서명 제출 기능은 계속 동작합니다. */
+  }
+}
+
+function rememberSelectedStaff(person) {
+  if (!REMEMBER_SIGNER_DRAFT || !person) return;
+  const current = readSignerDraft();
+  writeSignerDraft({
+    department: person.department,
+    staffId: person.id,
+    name: person.name,
+    strokes: current?.staffId === person.id ? current.strokes : []
+  });
+}
+
+function rememberCurrentSignature() {
+  if (!REMEMBER_SIGNER_DRAFT || !state.selectedStaff) return;
+  writeSignerDraft({
+    department: state.selectedStaff.department,
+    staffId: state.selectedStaff.id,
+    name: state.selectedStaff.name,
+    strokes: state.strokes
+  });
+}
+
+function restoreRememberedSigner() {
+  setHidden($('rememberedSignerNotice'), !REMEMBER_SIGNER_DRAFT);
+  setHidden($('signatureDraftStatus'), !REMEMBER_SIGNER_DRAFT);
+  if (!REMEMBER_SIGNER_DRAFT || !state.selectedTraining) return;
+  const saved = readSignerDraft();
+  if (!saved?.department || !saved.staffId) return;
+  const person = staffForTraining(state.publicData?.staff || [], state.selectedTraining)
+    .find(item => item.id === saved.staffId && item.department === saved.department);
+  if (!person) return;
+  $('departmentSelect').value = person.department;
+  renderStaffForDepartment();
+  $('staffSelect').value = person.id;
+  $('goToSignature').disabled = false;
+}
+
+function forgetSignerDraft() {
+  try { localStorage.removeItem(SIGNER_DRAFT_KEY); } catch { /* 저장공간 접근이 차단된 경우 */ }
+  state.selectedStaff = null;
+  state.strokes = [];
+  state.currentStroke = null;
+  $('departmentSelect').value = '';
+  renderStaffForDepartment();
+  drawSignature();
+  showToast('이 기기에 저장된 부서·성명·서명을 지웠습니다.');
 }
 
 function renderDepartments() {
@@ -561,6 +665,20 @@ function renderStaffForDepartment() {
   $('goToSignature').disabled = true;
 }
 
+function handleDepartmentSelection() {
+  const department = $('departmentSelect').value;
+  renderStaffForDepartment();
+  if (!REMEMBER_SIGNER_DRAFT) return;
+  const current = readSignerDraft();
+  if (current?.department !== department) writeSignerDraft({ department, staffId: '', name: '', strokes: [] });
+}
+
+function handleStaffSelection() {
+  const person = state.publicData?.staff?.find(item => item.id === $('staffSelect').value) || null;
+  $('goToSignature').disabled = !person;
+  if (person) rememberSelectedStaff(person);
+}
+
 function goToSignature() {
   const person = state.publicData.staff.find(item =>
     item.id === $('staffSelect').value &&
@@ -569,9 +687,13 @@ function goToSignature() {
   );
   if (!person) return;
   state.selectedStaff = person;
+  rememberSelectedStaff(person);
   $('signerSummary').textContent = `${state.selectedTraining.title} · ${person.department} ${person.name}`;
   preparePublicOnsiteCode(Boolean(state.selectedTraining.onsiteCodeRequired));
-  clearSignature();
+  const saved = readSignerDraft();
+  state.strokes = saved?.staffId === person.id ? normalizeRememberedStrokes(saved.strokes) : [];
+  state.currentStroke = null;
+  drawSignature();
   showPanel('signaturePanel');
   requestAnimationFrame(resizeCanvas);
 }
@@ -622,11 +744,13 @@ function clearSignature() {
   state.strokes = [];
   state.currentStroke = null;
   drawSignature();
+  rememberCurrentSignature();
 }
 
 function undoSignature() {
   state.strokes.pop();
   drawSignature();
+  rememberCurrentSignature();
 }
 
 function resizeCanvas() {
@@ -684,6 +808,7 @@ function continueDrawing(event) {
 function stopDrawing() {
   state.drawing = false;
   state.currentStroke = null;
+  rememberCurrentSignature();
 }
 
 function signatureDataUrl() {
@@ -2721,8 +2846,9 @@ async function initializePublicApp() {
 }
 
 function bindEvents() {
-  $('departmentSelect').addEventListener('change', renderStaffForDepartment);
-  $('staffSelect').addEventListener('change', () => { $('goToSignature').disabled = !$('staffSelect').value; });
+  $('departmentSelect').addEventListener('change', handleDepartmentSelection);
+  $('staffSelect').addEventListener('change', handleStaffSelection);
+  $('forgetSignerDraft').addEventListener('click', forgetSignerDraft);
   $('goToSignature').addEventListener('click', goToSignature);
   $('backToTraining').addEventListener('click', () => { clearPublicOnsiteCode(); showPanel('trainingPanel'); });
   $('backToPerson').addEventListener('click', () => { clearPublicOnsiteCode(); showPanel('personPanel'); });

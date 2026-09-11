@@ -153,7 +153,9 @@ async function build() {
     'window.TRAINING_SIGN_WEB_APP_URL = <?!= JSON.stringify(WEB_APP_URL) ?>;',
     'window.TRAINING_SIGN_CONFIG = Object.freeze({',
     '  API_URL: window.TRAINING_SIGN_WEB_APP_URL,',
-    "  APP_NAME: '학교 연수 전자서명'",
+    "  APP_NAME: '학교 연수 전자서명',",
+    '  REMEMBER_SIGNER_DRAFT: true,',
+    "  DRAFT_STORAGE_SCOPE: 'handae-bugo'",
     '});',
     '</script>'
   ].join('\n');

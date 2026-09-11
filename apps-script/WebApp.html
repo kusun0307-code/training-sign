@@ -84,6 +84,10 @@ h2, h3 { letter-spacing: -.025em; }
 .onsite-code-input { width: min(100%, 17rem); min-height: 50px; font-size: 1.22rem; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: .28em; text-align: center; }
 .onsite-code-entry .form-hint, .onsite-code-entry .form-error { margin: 0; }
 .form-grid { display: grid; gap: 1rem; }
+.remembered-signer-notice { display: flex; align-items: center; justify-content: space-between; gap: .85rem; margin-top: .8rem; border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--line)); border-radius: 13px; padding: .7rem .8rem; background: var(--brand-soft); }
+.remembered-signer-notice p { display: grid; gap: .12rem; margin: 0; color: #40534e; font-size: .78rem; line-height: 1.45; }
+.remembered-signer-notice strong { color: var(--brand-dark); font-size: .82rem; }
+.remembered-signer-notice .text-button { flex: 0 0 auto; white-space: nowrap; }
 .two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .three-column { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .span-two { grid-column: span 2; }
@@ -102,6 +106,7 @@ h2, h3 { letter-spacing: -.025em; }
 .signature-guide { position: absolute; right: 1.2rem; bottom: .8rem; z-index: -1; color: #dce4e1; font-size: 2rem; font-weight: 900; }
 .inline-check input { width: 18px; min-height: 18px; margin-top: .08rem; accent-color: var(--brand); }
 .signature-privacy-link { display: block; margin-top: .55rem; font-size: .82rem; }
+.signature-draft-status { margin: .5rem 0 0; color: var(--muted); font-size: .76rem; }
 .empty-state { margin-top: 1.2rem; padding: 2.5rem 1rem; border-radius: 16px; background: #f5f7f6; color: var(--muted); text-align: center; }
 .empty-training { display: grid; justify-items: center; gap: .45rem; border: 1px dashed rgba(49, 92, 84, .2); }
 .empty-training.hidden { display: none; }
@@ -337,6 +342,8 @@ body[data-panel="trainingPanel"] .site-footer { flex: 0 0 auto; padding: .55rem 
   .page-shell { width: min(100% - 1rem, 820px); margin-top: 1rem; }
   .card { border-radius: 18px; }
   .two-column, .three-column { grid-template-columns: 1fr; }
+  .remembered-signer-notice { align-items: flex-start; flex-direction: column; }
+  .remembered-signer-notice .text-button { align-self: flex-end; }
   .training-audience-modes { grid-template-columns: 1fr; }
   .training-department-choices { grid-template-columns: 1fr; }
   .span-two { grid-column: auto; }
@@ -511,6 +518,10 @@ body[data-panel="trainingPanel"] .site-footer { flex: 0 0 auto; padding: .55rem 
           <select id="staffSelect" disabled><option value="">먼저 부서를 선택하세요</option></select>
         </label>
       </div>
+      <div id="rememberedSignerNotice" class="remembered-signer-notice hidden">
+        <p><strong>이 기기에 자동 저장됩니다</strong><span>선택한 부서·성명과 작성한 서명을 다음 접속 때 불러옵니다. 공용 기기에서는 저장 정보를 지워 주세요.</span></p>
+        <button id="forgetSignerDraft" class="text-button" type="button">저장 정보 지우기</button>
+      </div>
       <div class="button-row split">
         <button id="backToTraining" class="button secondary" type="button">이전</button>
         <button id="goToSignature" class="button primary" type="button" disabled>서명하러 가기</button>
@@ -538,6 +549,7 @@ body[data-panel="trainingPanel"] .site-footer { flex: 0 0 auto; padding: .55rem 
         <canvas id="signatureCanvas" aria-label="서명 입력란"></canvas>
         <span class="signature-guide" aria-hidden="true">서명</span>
       </div>
+      <p id="signatureDraftStatus" class="signature-draft-status hidden" role="status">작성한 서명은 이 기기에 자동 저장됩니다.</p>
       <button id="openPrivacy" class="text-button signature-privacy-link" type="button">개인정보 처리 안내 보기</button>
       <div class="button-row split">
         <button id="backToPerson" class="button secondary" type="button">이전</button>
@@ -889,7 +901,9 @@ body[data-panel="trainingPanel"] .site-footer { flex: 0 0 auto; padding: .55rem 
 window.TRAINING_SIGN_WEB_APP_URL = <?!= JSON.stringify(WEB_APP_URL) ?>;
 window.TRAINING_SIGN_CONFIG = Object.freeze({
   API_URL: window.TRAINING_SIGN_WEB_APP_URL,
-  APP_NAME: '학교 연수 전자서명'
+  APP_NAME: '학교 연수 전자서명',
+  REMEMBER_SIGNER_DRAFT: true,
+  DRAFT_STORAGE_SCOPE: 'handae-bugo'
 });
 </script>
 
@@ -3691,6 +3705,12 @@ const API_URL = trustedWebAppUrl(
 );
 let shareToken = DEMO ? 'DEMO_TOKEN_1234567890123456' : parseShareToken(location.hash);
 const staticBaseUrl = `${location.origin}${location.pathname}`;
+const REMEMBER_SIGNER_DRAFT = !DEMO && window.TRAINING_SIGN_CONFIG?.REMEMBER_SIGNER_DRAFT === true;
+const DRAFT_STORAGE_SCOPE = String(window.TRAINING_SIGN_CONFIG?.DRAFT_STORAGE_SCOPE || 'default')
+  .replace(/[^a-z0-9_-]/gi, '')
+  .slice(0, 40) || 'default';
+const SIGNER_DRAFT_KEY = `training-sign:signer-draft:${DRAFT_STORAGE_SCOPE}`;
+const SIGNER_DRAFT_MAX_CHARS = 500000;
 const EXPORT_SETTINGS_KEY = 'training-sign:export-settings';
 const ADMIN_SYNC_MS = 30000;
 const SHEETJS_VERSION = '0.20.3';
@@ -4187,7 +4207,105 @@ function selectTraining(trainingId) {
   if (!state.selectedTraining) return;
   $('selectedTrainingLabel').textContent = `${state.selectedTraining.title} · ${publicTrainingTimeLabel(state.selectedTraining)}`;
   renderDepartments();
+  restoreRememberedSigner();
   showPanel('personPanel');
+}
+
+function normalizeRememberedStrokes(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 200).map(stroke => {
+    if (!Array.isArray(stroke)) return [];
+    return stroke.slice(0, 2500).map(point => ({
+      x: Number(point?.x),
+      y: Number(point?.y)
+    })).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y) && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1);
+  }).filter(stroke => stroke.length > 0);
+}
+
+function readSignerDraft() {
+  if (!REMEMBER_SIGNER_DRAFT) return null;
+  try {
+    const raw = localStorage.getItem(SIGNER_DRAFT_KEY);
+    if (!raw) return null;
+    if (raw.length > SIGNER_DRAFT_MAX_CHARS) {
+      localStorage.removeItem(SIGNER_DRAFT_KEY);
+      return null;
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.version !== 1) return null;
+    return {
+      version: 1,
+      department: String(parsed.department || '').slice(0, 50),
+      staffId: String(parsed.staffId || '').slice(0, 100),
+      name: String(parsed.name || '').slice(0, 100),
+      strokes: normalizeRememberedStrokes(parsed.strokes)
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSignerDraft(next) {
+  if (!REMEMBER_SIGNER_DRAFT) return;
+  try {
+    const value = JSON.stringify({
+      version: 1,
+      department: String(next.department || '').slice(0, 50),
+      staffId: String(next.staffId || '').slice(0, 100),
+      name: String(next.name || '').slice(0, 100),
+      strokes: normalizeRememberedStrokes(next.strokes)
+    });
+    if (value.length <= SIGNER_DRAFT_MAX_CHARS) localStorage.setItem(SIGNER_DRAFT_KEY, value);
+  } catch {
+    /* 저장공간이 차단되거나 가득 찬 경우에도 서명 제출 기능은 계속 동작합니다. */
+  }
+}
+
+function rememberSelectedStaff(person) {
+  if (!REMEMBER_SIGNER_DRAFT || !person) return;
+  const current = readSignerDraft();
+  writeSignerDraft({
+    department: person.department,
+    staffId: person.id,
+    name: person.name,
+    strokes: current?.staffId === person.id ? current.strokes : []
+  });
+}
+
+function rememberCurrentSignature() {
+  if (!REMEMBER_SIGNER_DRAFT || !state.selectedStaff) return;
+  writeSignerDraft({
+    department: state.selectedStaff.department,
+    staffId: state.selectedStaff.id,
+    name: state.selectedStaff.name,
+    strokes: state.strokes
+  });
+}
+
+function restoreRememberedSigner() {
+  setHidden($('rememberedSignerNotice'), !REMEMBER_SIGNER_DRAFT);
+  setHidden($('signatureDraftStatus'), !REMEMBER_SIGNER_DRAFT);
+  if (!REMEMBER_SIGNER_DRAFT || !state.selectedTraining) return;
+  const saved = readSignerDraft();
+  if (!saved?.department || !saved.staffId) return;
+  const person = staffForTraining(state.publicData?.staff || [], state.selectedTraining)
+    .find(item => item.id === saved.staffId && item.department === saved.department);
+  if (!person) return;
+  $('departmentSelect').value = person.department;
+  renderStaffForDepartment();
+  $('staffSelect').value = person.id;
+  $('goToSignature').disabled = false;
+}
+
+function forgetSignerDraft() {
+  try { localStorage.removeItem(SIGNER_DRAFT_KEY); } catch { /* 저장공간 접근이 차단된 경우 */ }
+  state.selectedStaff = null;
+  state.strokes = [];
+  state.currentStroke = null;
+  $('departmentSelect').value = '';
+  renderStaffForDepartment();
+  drawSignature();
+  showToast('이 기기에 저장된 부서·성명·서명을 지웠습니다.');
 }
 
 function renderDepartments() {
@@ -4225,6 +4343,20 @@ function renderStaffForDepartment() {
   $('goToSignature').disabled = true;
 }
 
+function handleDepartmentSelection() {
+  const department = $('departmentSelect').value;
+  renderStaffForDepartment();
+  if (!REMEMBER_SIGNER_DRAFT) return;
+  const current = readSignerDraft();
+  if (current?.department !== department) writeSignerDraft({ department, staffId: '', name: '', strokes: [] });
+}
+
+function handleStaffSelection() {
+  const person = state.publicData?.staff?.find(item => item.id === $('staffSelect').value) || null;
+  $('goToSignature').disabled = !person;
+  if (person) rememberSelectedStaff(person);
+}
+
 function goToSignature() {
   const person = state.publicData.staff.find(item =>
     item.id === $('staffSelect').value &&
@@ -4233,9 +4365,13 @@ function goToSignature() {
   );
   if (!person) return;
   state.selectedStaff = person;
+  rememberSelectedStaff(person);
   $('signerSummary').textContent = `${state.selectedTraining.title} · ${person.department} ${person.name}`;
   preparePublicOnsiteCode(Boolean(state.selectedTraining.onsiteCodeRequired));
-  clearSignature();
+  const saved = readSignerDraft();
+  state.strokes = saved?.staffId === person.id ? normalizeRememberedStrokes(saved.strokes) : [];
+  state.currentStroke = null;
+  drawSignature();
   showPanel('signaturePanel');
   requestAnimationFrame(resizeCanvas);
 }
@@ -4286,11 +4422,13 @@ function clearSignature() {
   state.strokes = [];
   state.currentStroke = null;
   drawSignature();
+  rememberCurrentSignature();
 }
 
 function undoSignature() {
   state.strokes.pop();
   drawSignature();
+  rememberCurrentSignature();
 }
 
 function resizeCanvas() {
@@ -4348,6 +4486,7 @@ function continueDrawing(event) {
 function stopDrawing() {
   state.drawing = false;
   state.currentStroke = null;
+  rememberCurrentSignature();
 }
 
 function signatureDataUrl() {
@@ -6385,8 +6524,9 @@ async function initializePublicApp() {
 }
 
 function bindEvents() {
-  $('departmentSelect').addEventListener('change', renderStaffForDepartment);
-  $('staffSelect').addEventListener('change', () => { $('goToSignature').disabled = !$('staffSelect').value; });
+  $('departmentSelect').addEventListener('change', handleDepartmentSelection);
+  $('staffSelect').addEventListener('change', handleStaffSelection);
+  $('forgetSignerDraft').addEventListener('click', forgetSignerDraft);
   $('goToSignature').addEventListener('click', goToSignature);
   $('backToTraining').addEventListener('click', () => { clearPublicOnsiteCode(); showPanel('trainingPanel'); });
   $('backToPerson').addEventListener('click', () => { clearPublicOnsiteCode(); showPanel('personPanel'); });

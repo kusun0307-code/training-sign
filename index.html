@@ -10,11 +10,11 @@
   <link id="faviconLink" rel="icon" type="image/svg+xml" href="favicon.svg?v=20260720.5">
   <link rel="preconnect" href="https://script.google.com" crossorigin>
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-  <link rel="stylesheet" href="assets/styles.css?v=20260816.1">
-  <script src="assets/config.js?v=20260816.1"></script>
-  <script src="assets/public-bootstrap.js?v=20260816.1"></script>
+  <link rel="stylesheet" href="assets/styles.css?v=20260911.1">
+  <script src="assets/config.js?v=20260911.1"></script>
+  <script src="assets/public-bootstrap.js?v=20260911.1"></script>
   <script src="vendor/qrcode.js" defer></script>
-  <script type="module" src="assets/app.js?v=20260816.1"></script>
+  <script type="module" src="assets/app.js?v=20260911.1"></script>
 </head>
 <body data-panel="loadingPanel">
   <a class="skip-link" href="#mainContent">본문으로 바로가기</a>
@@ -87,6 +87,10 @@
           <select id="staffSelect" disabled><option value="">먼저 부서를 선택하세요</option></select>
         </label>
       </div>
+      <div id="rememberedSignerNotice" class="remembered-signer-notice hidden">
+        <p><strong>이 기기에 자동 저장됩니다</strong><span>선택한 부서·성명과 작성한 서명을 다음 접속 때 불러옵니다. 공용 기기에서는 저장 정보를 지워 주세요.</span></p>
+        <button id="forgetSignerDraft" class="text-button" type="button">저장 정보 지우기</button>
+      </div>
       <div class="button-row split">
         <button id="backToTraining" class="button secondary" type="button">이전</button>
         <button id="goToSignature" class="button primary" type="button" disabled>서명하러 가기</button>
@@ -114,6 +118,7 @@
         <canvas id="signatureCanvas" aria-label="서명 입력란"></canvas>
         <span class="signature-guide" aria-hidden="true">서명</span>
       </div>
+      <p id="signatureDraftStatus" class="signature-draft-status hidden" role="status">작성한 서명은 이 기기에 자동 저장됩니다.</p>
       <button id="openPrivacy" class="text-button signature-privacy-link" type="button">개인정보 처리 안내 보기</button>
       <div class="button-row split">
         <button id="backToPerson" class="button secondary" type="button">이전</button>
